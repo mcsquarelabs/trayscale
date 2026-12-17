@@ -1,0 +1,24 @@
+<?xml version='1.0' encoding='UTF-8'?>
+<interface domain="trayscale">
+  <!-- interface-name servicespage.ui -->
+  <requires lib="gtk" version="4.12"/>
+  <requires lib="libadwaita" version="1.0"/>
+  <template class="TrayscaleServicesPage" parent="AdwBin">
+    <property name="child">
+      <object class="AdwStatusPage" id="Page">
+        <property name="title" translatable="yes">Services</property>
+        <property name="description" translatable="yes">Tailscale Services available to this machine</property>
+        <child>
+          <object class="AdwClamp">
+            <child>
+              <object class="GtkListBox" id="ServiceList">
+                <property name="css-classes">boxed-list</property>
+                <property name="selection-mode">none</property>
+              </object>
+            </child>
+          </object>
+        </child>
+      </object>
+    </property>
+  </template>
+</interface>

@@ -6,7 +6,6 @@ import (
 	_ "embed"
 	"iter"
 	"log/slog"
-	"maps"
 	"slices"
 	"strings"
 	"time"
@@ -379,7 +378,19 @@ func (win *MainWindow) applyLayout(status *tsutil.IPNStatus) {
 	if status == nil {
 		return
 	}
-	layout := sidebarLayout(maps.Keys(win.pages), status, win.showOffline, win.peerQuery)
+	pageNames := func(yield func(string) bool) {
+		for name, page := range win.pages {
+			// The services page stays out of the sidebar while
+			// there are no services to show.
+			if sp, ok := page.(*ServicesPage); ok && !sp.HasServices() {
+				continue
+			}
+			if !yield(name) {
+				return
+			}
+		}
+	}
+	layout := sidebarLayout(pageNames, status, win.showOffline, win.peerQuery)
 	names := sidebarNames(layout)
 	if !slices.Equal(win.stackOrder, names) {
 		defer win.holdSidebar()()
@@ -431,6 +442,9 @@ func (win *MainWindow) ensureSectionPages(status *tsutil.IPNStatus) {
 	}
 	if hasSelf && tsutil.CanMullvad(self) && win.pages["mullvad"] == nil {
 		win.addPage("mullvad", NewMullvadPage(win.app, status))
+	}
+	if hasSelf && win.pages["services"] == nil {
+		win.addPage("services", NewServicesPage(win.app, status))
 	}
 }
 
@@ -503,12 +517,14 @@ func sortPeerEntries(entries []peerSortEntry) {
 }
 
 func sidebarLayout(pageNames iter.Seq[string], status *tsutil.IPNStatus, showOffline bool, query string) []sidebarPage {
-	var hasSelf, hasMullvad, hasOffline bool
+	var hasSelf, hasMullvad, hasOffline, hasServices bool
 	var peerNames []string
 	for name := range pageNames {
 		switch name {
 		case "self":
 			hasSelf = true
+		case "services":
+			hasServices = true
 		case "mullvad":
 			hasMullvad = true
 		case "offline":
@@ -558,9 +574,15 @@ func sidebarLayout(pageNames iter.Seq[string], status *tsutil.IPNStatus, showOff
 	if hasMullvad {
 		total++
 	}
+	if hasServices {
+		total++
+	}
 	layout := make([]sidebarPage, 0, total)
 	if hasSelf {
 		layout = append(layout, sidebarPage{name: "self", section: locale.Get("This machine")})
+	}
+	if hasServices {
+		layout = append(layout, sidebarPage{name: "services", section: locale.Get("Tailnet")})
 	}
 	if hasMullvad {
 		layout = append(layout, sidebarPage{name: "mullvad", section: locale.Get("Exit Nodes")})
